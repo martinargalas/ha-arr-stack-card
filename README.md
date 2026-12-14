@@ -395,6 +395,10 @@ Control what appears on poster cards across all categories. All options are avai
 
 If any of your services uses a self-signed or untrusted certificate, enable **Skip SSL certificate verification** in the integration's Global Settings. This covers all services at once.
 
+### IP ban (`ip_ban_enabled`)
+
+Sonarr posters and Lidarr covers load through paths Home Assistant signs. Home Assistant counts every signed picture it refuses as a failed login, toward `login_attempts_threshold`. The card only uses signatures issued to the page that is open, and asks for new ones whenever it reconnects to Home Assistant, so a restart does not leave it sending stale ones. If you ever see `Login attempt or request with invalid authentication` for `/api/arr_stack/.../image`, please open an issue.
+
 ---
 
 ## Installation

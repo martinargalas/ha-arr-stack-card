@@ -3,16 +3,17 @@
 // of that, served by the integration (sonarr/image; its capabilities say arrImage) to a
 // path Home Assistant signs — the API key stays in the integration.
 //
-// Signatures are asked for in batches and kept in localStorage for the next
-// load (ARR_IMG_KEEP of them, a month each), so a returning visitor's posters
-// need no round trip. A path that fails — an older Sonarr, a show with no
-// cached poster, a signature gone stale — falls back to TheTVDB's address.
+// Signatures are asked for in batches and held for this page only. They are
+// not kept for the next load: HA makes a new signing secret at every start, so
+// a kept one can be refused while it still looks valid, and each refusal
+// counts toward HA's IP ban (#52). When the page reconnects to HA (a restart,
+// say), every signature is dropped and asked again. A path that fails — an
+// older Sonarr, a show with no cached poster — falls back to TheTVDB's address.
 
 import { tmdbSized } from '../shared/ui.js';
-import { authTag } from '../shared/signed.js';
 
+// Where earlier versions kept signatures between loads; removed on sight
 const ARR_IMG_KEY = 'arr-img-sig';
-const ARR_IMG_KEEP = 200;
 const ARR_IMG_LIFE = 30 * 24 * 3600;          // seconds, as sign_path takes it
 const ARR_IMG_RENEW = 3 * 24 * 3600_000;      // a signature this close to its end is asked again
 const ARR_IMG_FILE = 'poster-500.jpg';
@@ -63,6 +64,7 @@ _snIdx(list) {
 // cannot be had
 _arrImg(path) {
   this._wireArrImgDead();
+  this._wireSigReset();
   if (this._arrImgDead?.has(path)) return null;
   const sig = this._arrImgSigs().get(path);
   if (sig && sig[1] - Date.now() > ARR_IMG_RENEW) return sig[0];
@@ -76,26 +78,25 @@ _arrImg(path) {
 _arrImgSigs() {
   if (!this._arrImgSig) {
     this._arrImgSig = new Map();
-    try {
-      // Kept with the login that asked for them: another login's are no good
-      // (every poster a 401), so they are dropped and asked again
-      const kept = JSON.parse(localStorage.getItem(ARR_IMG_KEY) || '{}') || {};
-      const tag = authTag(this._hass);
-      const now = Date.now();
-      if (tag && kept.s === tag && kept.p) {
-        for (const [p, v] of Object.entries(kept.p)) if (Array.isArray(v) && v[1] > now) this._arrImgSig.set(p, v);
-      }
-    } catch { /* storage off */ }
+    try { localStorage.removeItem(ARR_IMG_KEY); } catch { /* storage off */ }
   }
   return this._arrImgSig;
 }
 
-_arrImgKeep() {
-  const keep = [...this._arrImgSigs()].filter(([, v]) => Array.isArray(v)).slice(-ARR_IMG_KEEP);
-  const tag = authTag(this._hass);
-  if (!tag) return;
-  try { localStorage.setItem(ARR_IMG_KEY, JSON.stringify({ s: tag, p: Object.fromEntries(keep) })); }
-  catch { /* storage off or full: they are asked again next time */ }
+// A new connection to HA may be a new HA (restarted: a new signing secret),
+// so every signature this page holds — Sonarr's and Lidarr's — is dropped and
+// asked again rather than sent and refused
+_wireSigReset() {
+  const conn = this._hass?.connection;
+  if (!conn?.addEventListener || this._sigResetConn === conn) return;
+  this._sigResetConn = conn;
+  conn.addEventListener('ready', () => {
+    if (this._sigResetConn !== conn) return;
+    this._arrImgSig = new Map();
+    this._arrImgDead = new Set();
+    this._lidarrSigned = new Map();
+    this._arrImgRepaint();
+  });
 }
 
 // A row of posters asks for a dozen signatures in the same moment: one batch,
@@ -124,8 +125,7 @@ _arrImgSignSoon() {
       }
     }));
     this._arrImgInFlight -= 1;
-    if (!changed) { if (!this._arrImgBusy) this._arrImgRepaint(); return; }
-    this._arrImgKeep();
+    if (!changed && this._arrImgBusy) return;
     this._arrImgRepaint();
   }, 40);
 }
@@ -145,7 +145,7 @@ _arrImgRepaint() {
 }
 
 // A path that does not load is noted and the next paint takes TheTVDB's
-// address; its signature is forgotten so the next load asks afresh
+// address
 _wireArrImgDead() {
   if (this._arrImgDeadWired || !this.shadowRoot) return;
   this._arrImgDeadWired = true;
@@ -158,7 +158,6 @@ _wireArrImgDead() {
     if (this._arrImgDead?.has(path)) return;
     (this._arrImgDead ||= new Set()).add(path);
     this._arrImgSigs().delete(path);
-    this._arrImgKeep();
     this._arrImgRepaint();
   }, true);
 }

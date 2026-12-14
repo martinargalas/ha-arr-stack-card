@@ -259,26 +259,52 @@ test("a show's poster comes signed from Sonarr, from the right instance", async 
   assert.match(asked[1], /sonarr2\/image\?id=4/);
   // In neither library: TheTVDB's
   assert.equal(card._getSonarrPoster(show({ tvdbId: 1 })), 'https://artworks.thetvdb.com/banners/p.jpg');
-  // Kept for the next load
-  assert.ok(JSON.parse(localStorage.getItem('arr-img-sig')).p['/api/arr_stack/sonarr/image?id=4&file=poster-500.jpg&v=777']);
-  // Another login on this device: those signatures would all be a 401, so
-  // they are asked again instead
+  // Not kept for the next load (#52): HA makes a new signing secret at every
+  // start, so a kept one may be refused and count toward an IP ban
+  assert.equal(localStorage.getItem('arr-img-sig'), null);
   const next = makeCard({ _arrImageCap: true, _sonarr: [show()] });
-  next._hass = { ...next._hass, auth: { data: { refresh_token: 'rt-2' } }, callWS: async m => ({ path: `${m.path}&authSig=u` }) };
+  next._hass = { ...next._hass, callWS: async m => ({ path: `${m.path}&authSig=u` }) };
   next._arrImgRepaint = () => {};
-  assert.equal(next._getSonarrPoster(show()), null, 'asked again');
+  assert.equal(next._getSonarrPoster(show()), null, 'asked again on a new page');
 });
 
-test('kept markup loses the pictures whose signature no longer loads', async () => {
-  const { dropDeadSigs, sigDead } = await import('../src/shared/signed.js');
-  const jwt = exp => `h.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.s`;
-  const now = Date.now();
-  const live = `/api/x?id=1&amp;authSig=${jwt(Math.floor(now / 1000) + 3600)}`;
-  const ended = `/api/x?id=2&amp;authSig=${jwt(Math.floor(now / 1000) - 10)}`;
-  const html = `<img src="${live}"><img src="${ended}"><img src="https://t/p.jpg">`;
-  assert.equal(dropDeadSigs(html, true, now), `<img src="${live}"><img><img src="https://t/p.jpg">`);
-  assert.equal(dropDeadSigs(html, false, now), '<img><img><img src="https://t/p.jpg">', 'another login: none of its own');
-  assert.equal(sigDead('https://t/p.jpg', false, now), false);
+test('signatures an earlier version kept are removed, never used (#52)', () => {
+  localStorage.setItem('arr-img-sig', JSON.stringify({ s: 'x', p: { '/api/arr_stack/sonarr/image?id=4&file=poster-500.jpg&v=777': ['/old&authSig=o', Date.now() + 1e9] } }));
+  const card = makeCard({ _arrImageCap: true, _sonarr: [show()] });
+  card._hass = { ...card._hass, callWS: async m => ({ path: `${m.path}&authSig=t` }) };
+  card._arrImgRepaint = () => {};
+  assert.equal(card._getSonarrPoster(show()), null, 'asked afresh');
+  assert.equal(localStorage.getItem('arr-img-sig'), null);
+});
+
+test('a reconnect to HA drops every signature and asks again (#52)', async () => {
+  const listeners = [];
+  const connection = { addEventListener: (ev, fn) => listeners.push([ev, fn]) };
+  let n = 0;
+  const card = makeCard({ _arrImageCap: true, _sonarr: [show()] });
+  card._hass = { ...card._hass, connection, callWS: async m => ({ path: `${m.path}&authSig=s${++n}` }) };
+  let repaints = 0;
+  card._arrImgRepaint = () => { repaints++; };
+  card._getSonarrPoster(show());
+  await new Promise(r => setTimeout(r, 60));
+  assert.match(card._getSonarrPoster(show()), /authSig=s1$/);
+  card._lidarrSigned = new Map([['/l', '/l&authSig=x']]);
+  const ready = listeners.filter(([ev]) => ev === 'ready');
+  assert.equal(ready.length, 1, 'wired once');
+  ready[0][1]();
+  assert.equal(card._lidarrSigned.size, 0, "Lidarr's too");
+  assert.equal(card._getSonarrPoster(show()), null, 'asked again');
+  await new Promise(r => setTimeout(r, 60));
+  assert.match(card._getSonarrPoster(show()), /authSig=s2$/);
+  assert.ok(repaints >= 2);
+});
+
+test('kept markup loses every signed picture (#52)', async () => {
+  const { dropSigned, isSigned } = await import('../src/shared/signed.js');
+  const html = '<img src="/api/x?id=1&amp;authSig=a.b.c"><img src="https://t/p.jpg">';
+  assert.equal(dropSigned(html), '<img><img src="https://t/p.jpg">');
+  assert.equal(isSigned('/api/x?id=1&authSig=a'), true);
+  assert.equal(isSigned('https://t/p.jpg'), false);
 });
 
 test('a signature that cannot be had falls back to TheTVDB', async () => {
