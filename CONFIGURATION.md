@@ -552,6 +552,36 @@ script:
           message: "{{ url }}"
 ```
 
+**Example: an Echo Show with [TECHO5](https://github.com/HuskerMinion/techo5).** Home
+Assistant's own Media Extractor integration (add it in Settings → Devices & services)
+turns the YouTube address into a stream, and the device plays it full screen. The
+**Video** switch has to be on in TECHO5.
+
+```yaml
+script:
+  play_trailer:
+    alias: Play trailer
+    mode: restart
+    fields:
+      url:
+        description: YouTube address of the trailer
+      title:
+        description: Name of the movie or show
+    sequence:
+      - action: media_extractor.extract_media_url
+        data:
+          url: "{{ url }}"
+        response_variable: stream
+      - action: esphome.kitchen_play_video   # replace "kitchen" with your device's name
+        data:
+          url: "{{ stream.url }}"
+          title: "{{ title }}"
+```
+
+Media Extractor picks a stream with picture and sound in one, which on YouTube is often
+a low resolution. For another device, replace the last action with the one it uses to
+play a video address.
+
 The card reports when the script is missing or cannot be started. An error inside a
 running script shows up in the script's trace in Home Assistant.
 
