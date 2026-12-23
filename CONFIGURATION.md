@@ -499,6 +499,8 @@ The statistics, Activity, Prowlarr and Maintainerr are shown to admins only.
 
 ## Settings only in YAML
 
+### Shared accounts
+
 When several people share one Plex or Jellyfin account, the Tautulli user window
 warns about one account seen from many places. Two settings tune the warning:
 
@@ -507,6 +509,51 @@ security:
   ip_sharing_threshold: 2    # how many different places before the warning shows
   ip_history_depth: 200      # how much play history to look through
 ```
+
+### Trailer on another screen
+
+```yaml
+trailer:
+  script: script.play_trailer   # your script; without it only "Watch trailer" (YouTube) is shown
+  name: Kitchen                 # device name on the button; without it "Watch trailer on display"
+  show: both                    # both | display (only the button for your device)
+```
+
+With `trailer.script` set, the trailer in a movie's or show's detail gets a second
+button under **Watch trailer**, which plays it on a device of yours. With
+`show: display` that button replaces the YouTube one. It starts your script and
+passes it these variables:
+
+| Variable | Example |
+|----------|---------|
+| `url` | `https://www.youtube.com/watch?v=n9xhJrPXop4` |
+| `video_id` | `n9xhJrPXop4` |
+| `title` | `Dune` |
+| `type` | `movie` or `tv` |
+
+The card only hands the trailer over; how it is played is up to the script. Most
+media players cannot open a YouTube page address directly, so the script usually has
+to use an app on the device or resolve the stream address first. A minimal script to
+check that the values arrive:
+
+```yaml
+script:
+  play_trailer:
+    alias: Play trailer
+    fields:
+      url:
+        description: YouTube address of the trailer
+      title:
+        description: Name of the movie or show
+    sequence:
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ url }}"
+```
+
+The card reports when the script is missing or cannot be started. An error inside a
+running script shows up in the script's trace in Home Assistant.
 
 ---
 
@@ -526,6 +573,11 @@ dock_offset: 0
 search_in_header: false
 search_link: ""
 phone_header: false
+
+trailer:                        # a trailer button for a device of yours
+  script: ""
+  name: ""
+  show: both                    # both | display
 
 downloads:
   torrentItems: 3

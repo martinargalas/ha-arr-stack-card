@@ -616,9 +616,11 @@ _renderPopup() {
   // body keeps its room for the description and the posters under it
   const _bdVideos = Array.isArray(d.relatedVideos) ? d.relatedVideos : [];
   const _bdTrailer = _bdVideos.find(v => v.site === 'YouTube' && v.type === 'Trailer') || _bdVideos.find(v => v.site === 'YouTube');
-  const bdTrailerBtn = _bdTrailer
+  const _trDev = this._trDevice();
+  const bdTrailerLink = _bdTrailer && !_trDev?.only
     ? `<a class="pp-bd-trailer" href="https://www.youtube.com/watch?v=${encodeURIComponent(_bdTrailer.key)}" target="_blank" rel="noopener noreferrer"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>${this._escHtml(this._t('snTileTrailer'))}</a>`
     : '';
+  const bdTrailerBtn = bdTrailerLink + (_bdTrailer && _trDev ? this._trBackdropBtnHtml(_trDev) : '');
   const backdropEl = searchActive ? '' : (this._popupCastOpen && castPanelHtml
     ? `
         <div class="popup-backdrop popup-backdrop--cast${heroBar ? ' popup-backdrop--bar' : ''}">

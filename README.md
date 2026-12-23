@@ -273,6 +273,8 @@ The buttons at the top of the popup are grouped into three menus, one open at a 
 - **Remove** — remove from the library, or from the library and disk. Always asks for confirmation first.
 - **Actions** — everything else, described below.
 
+**Watch trailer** opens the trailer on YouTube. With a Home Assistant script of your own, a second button plays it on a smart display, tablet or TV — see [CONFIGURATION.md](CONFIGURATION.md#trailer-on-another-screen).
+
 #### Actions menu
 
 Actions collects the things you would otherwise go looking for in other parts of the card, or in another application entirely. Every entry appears only when it can actually do something, so the menu is short and never offers a dead end.

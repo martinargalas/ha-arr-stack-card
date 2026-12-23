@@ -1899,6 +1899,13 @@ ${TOKEN_CSS}
           backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
           -webkit-tap-highlight-color: transparent;
         }
+        .popup-overlay[data-modal="detail"] .pp-bd-trailer--on {
+          border: 0; margin: 0; font-family: inherit; cursor: pointer; max-width: calc(100% - 130px);
+        }
+        .pp-bd-trailer--on svg { flex-shrink: 0; }
+        .pp-bd-trailer--on span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* Both of them: YouTube above, the other screen under it */
+        .popup-overlay[data-modal="detail"] .pp-bd-trailer:has(+ .pp-bd-trailer--on) { bottom: 44px; }
       }
       /* A large phone's trailer under the description: its picture fades
          into the window at the top and at the foot (above a dock, or above
@@ -4079,6 +4086,24 @@ ${TOKEN_CSS}
         padding: 9px 22px;
         border-radius: 8px;
         letter-spacing: 0.02em;
+      }
+      /* The trailer on another screen (trailer: in the config): the picture is
+         a link or a button of its own, the buttons stand over it in a column */
+      .popup-yt-cover {
+        position: absolute; inset: 0; z-index: 1; display: block;
+        margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .popup-yt-overlay--on {
+        z-index: 2; flex-direction: column; gap: 8px; pointer-events: none;
+      }
+      .popup-yt-overlay--on .popup-yt-btn {
+        box-sizing: border-box; max-width: calc(100% - 32px);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .popup-yt-btn--on {
+        border: 0; margin: 0; font-family: inherit; line-height: inherit;
+        cursor: pointer; pointer-events: auto;
       }
 
       /* ════════════════════════════════════

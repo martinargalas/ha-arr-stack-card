@@ -7,6 +7,7 @@ import { POPUP_TYPE } from '../constants.js';
 
 export const POPUP_ACTIONS = {
   'plex-cast-open': '_ppActPlexCastOpen',
+  'trailer-play-on': '_ppActTrailerPlayOn',   // popup/trailer.js
   'search-expand': '_ppActSearchExpand',
   'search-collapse': '_ppActSearchCollapse',
   'search-pick-inst': '_ppActSearchPickInst',
